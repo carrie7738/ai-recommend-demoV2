@@ -12,7 +12,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 if str(REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(REPOSITORY_ROOT))
 
-from config.settings import AISettings, get_settings  # noqa: E402
+from config.settings import AISettings, deepseek_model, get_settings  # noqa: E402
 from services.ai_client import AIClient  # noqa: E402
 from services.ai_decision import AIDecisionLayer  # noqa: E402
 from services.intent_parser import IntentParser  # noqa: E402
@@ -51,7 +51,7 @@ def _settings_for(provider: str) -> AISettings:
         provider="deepseek",
         api_key=os.getenv("DEEPSEEK_API_KEY", ""),
         base_url=os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
-        model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
+        model=deepseek_model(),
         temperature=current.temperature,
         max_tokens=current.max_tokens,
         structured_max_tokens=current.structured_max_tokens,

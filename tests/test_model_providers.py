@@ -7,7 +7,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from config.settings import AISettings, get_settings, load_repository_env
+from config.settings import AISettings, Settings, get_settings, load_repository_env
+from scripts.model_smoke_test import _settings_for
 from services.ai_client import AIClient
 from services.intent_parser import IntentParser
 from services.model_providers import (
@@ -54,6 +55,26 @@ class RecordingClientFactory:
 
 
 class ModelProviderTests(unittest.TestCase):
+    def test_deepseek_default_matches_example_and_script_overrides(self) -> None:
+        example = Path(__file__).resolve().parents[1] / ".env.example"
+        self.assertIn('DEEPSEEK_MODEL="deepseek-flash"', example.read_text(encoding="utf-8").splitlines())
+        self.assertEqual(AISettings().model, "deepseek-flash")
+        self.addCleanup(get_settings.cache_clear)
+        for value, expected in [(None, "deepseek-flash"), ("  ", "deepseek-flash"),
+                                (" demo-model ", "demo-model")]:
+            for provider in ("deepseek", "glm"):
+                env = {"AI_PROVIDER": provider}
+                if value is not None:
+                    env["DEEPSEEK_MODEL"] = value
+                with self.subTest(value=value, provider=provider), patch.dict(os.environ, env, clear=True):
+                    get_settings.cache_clear()
+                    self.assertEqual(Settings().ai.model, expected)
+                    self.assertEqual(_settings_for("deepseek").model, expected)
+                    if provider == "deepseek":
+                        self.assertEqual(get_settings().ai.model, expected)
+                    else:
+                        self.assertEqual(get_settings().ai.model, "glm-5.2")
+
     def test_repository_dotenv_loads_without_overriding_process_environment(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             env_path = Path(directory) / ".env"

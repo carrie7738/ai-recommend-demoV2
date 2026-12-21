@@ -10,6 +10,11 @@ from dotenv import load_dotenv
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+DEFAULT_DEEPSEEK_MODEL = "deepseek-flash"
+
+
+def deepseek_model() -> str:
+    return os.getenv("DEEPSEEK_MODEL", "").strip() or DEFAULT_DEEPSEEK_MODEL
 
 
 def load_repository_env(env_path: str | Path = BASE_DIR / ".env") -> bool:
@@ -26,7 +31,7 @@ class AISettings:
     provider: str = "deepseek"
     api_key: str = ""
     base_url: str = "https://api.deepseek.com"
-    model: str = "deepseek-chat"
+    model: str = DEFAULT_DEEPSEEK_MODEL
     temperature: float = 0.3
     max_tokens: int = 1024
     structured_max_tokens: int = 16384
@@ -41,6 +46,7 @@ class Settings:
     default_customer_name: str = "Auckland Central Supermarket"
     ai: AISettings = field(default_factory=lambda: AISettings(
         api_key=os.getenv("DEEPSEEK_API_KEY", ""),
+        model=deepseek_model(),
     ))
 
 
@@ -61,7 +67,7 @@ def get_settings() -> Settings:
     else:
         api_key = os.getenv("DEEPSEEK_API_KEY", "")
         base_url = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
-        model = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
+        model = deepseek_model()
 
     return Settings(
         app_title=os.getenv("APP_TITLE", "AI Smart Procurement Assistant"),

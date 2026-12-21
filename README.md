@@ -18,7 +18,7 @@ V2 为主流程；V2 失败时可能进入带有明确标识的 V1 规则降级�
 | [Debug / Trace 使用说明](docs/V2_DEBUG_TRACE.md) | 本地调试、证据查看与导出 |
 | [V2 历史验收报告](docs/V2_ACCEPTANCE_REPORT.md) | 2026-09-04 指定版本的验收证据，不代表当前版本 |
 | [正确性修复收尾记录](docs/CORRECTNESS_CLOSEOUT_2026-09-20.md) | 本轮修复分组、离线验证与后续边界 |
-| [2026-09-20 端到端验收记录](docs/E2E_ACCEPTANCE_2026-09-20.md) | 当前基线的真实模型、六场景与浏览器验收证据 |
+| [2026-09-20 端到端验收记录](docs/E2E_ACCEPTANCE_2026-09-20.md) | 历史数据和模型的六场景与浏览器验收证据 |
 | [V3 PRD](docs/AI_Smart_Procurement_Assistant_PRD_V3.docx) | 产品需求背景；实现边界以当前架构合同核对 |
 | [V1 规范](docs/Recommendation_Engine_Specification_V1.docx)、[旧客户指南](CUSTOMER_DEMO_GUIDE.md) | 历史参考，不作为 V2 操作指南 |
 
@@ -75,7 +75,7 @@ python3 -m venv .venv
 | `APP_TITLE` / `LOG_LEVEL` / `DEFAULT_CUSTOMER_NAME` | 页面标题、日志级别与默认客户名称 |
 | `PROCUREMENT_DEBUG` | 设为 `true` 开启会话内 Trace；共享客户部署保持关闭 |
 
-`.env.example` 的 DeepSeek 模型为历史验收使用的 `deepseek-v4-flash`，代码及现有 systemd 模板默认仍为 `deepseek-chat`。务必显式核对实际模型；这里描述的是仓库配置，不保证供应商当前可用性，也不代表其他适配器已通过真实验收。
+应用、Smoke、场景回归及 A/B 脚本共用 [DeepSeek 默认模型](config/settings.py) `deepseek-flash`，与[供应商文档](https://api-docs.deepseek.com/zh-cn/)一致。未设置或只含空白的 `DEEPSEEK_MODEL` 使用默认值。已有 `.env`、进程环境或 systemd 外部环境文件中的非空设置继续生效。脚本显式指定的模型优先。切换模型后应记录请求模型与实际响应模型并重新验收。
 
 密钥只保存在本地 `.env` 或受控的服务环境文件中，不要写入源码、日志或提交记录。
 
@@ -122,8 +122,8 @@ CI 首次远端运行和分支保护需要在代码提交/推送后确认；仅�
 
 ```powershell
 $env:AI_ENABLED = 'true'
-.\.venv\Scripts\python.exe scripts/model_smoke_test.py --provider deepseek --model deepseek-v4-flash
-.\.venv\Scripts\python.exe scripts/v2_scenario_regression.py --provider deepseek --model deepseek-v4-flash --summary
+.\.venv\Scripts\python.exe scripts/model_smoke_test.py --provider deepseek
+.\.venv\Scripts\python.exe scripts/v2_scenario_regression.py --provider deepseek --summary
 ```
 
 Smoke 检查结构化调用；场景脚本检查绑定的演示场景，读取仓库内默认工作簿及场景映射，不使用 `EXCEL_FILE` 替换路径。需分别核对意图来源、业务效果、校验结果及失败/降级状态，不能只看 API 返回成功。
@@ -137,7 +137,9 @@ Smoke 检查结构化调用；场景脚本检查绑定的演示场景，读取�
 - 基础数据：`Customer`、`Product`、`OrderHistory`、`Inventory`、`Favorites`、`ConversationContext`。
 - 业务信号：`IndustryTrend`、`HolidayConfig`、`HolidayProduct`、`PriceHistory`。
 - V2 数据与配置：`SupplyAvailability`、`EventConfig`、`V2FeaturePolicy`、`V2TestScenarios`；具体字段和用途见架构合同。
-- UI 演示门店 C001 已覆盖 P201-P215 的 V2 库存，可从自然语言门店解析进入真实模型、Optimizer 和 Validator 主链路。
+- UI 演示门店 C001–C005 共用 20 个商品的供应快照，每店都有对应库存。2026-06-02 有 19 个商品的快照，圣诞商品 P212 自 2026-12-10 生效。P213 保持不可售。库存与供应都有记录的商品仍需通过可售性、硬约束和候选筛选。
+- 本轮新增的 85 条门店库存和 5 条供应记录均为模拟数据。C002–C005 补入 P201–P215，五家店再补入 P056、P060、P061、P089、P147。新增商品沿用目录中的单位及成本，供应量依次为 60、48、40、32、50。模拟零库存表示明确为零。没有改动历史订单或将未知库存默认填零。
+- [门店回归测试](tests/test_demo_data_alignment.py)用离线意图解析和模拟选品，逐店检查两次快照下的高客流采购请求。示例为 `For C003, high traffic is expected next week. Budget is NZD 1000.`。关闭模型直接启动页面会显示 V1 降级，离线 V2 测试使用测试专用的模拟客户端。
 - 六场景审计仍使用 `V2TestScenarios` 绑定的 C051 身份；C051 保留为脚本化回归基线，不应改写为 UI 门店。
 
 门店、供应数据及预置场景的覆盖范围不同，不能把工作簿全部记录都视为已支持业务范围。场景日期可能取自演示映射、供应快照或活动窗口，应核对结果的业务日期，不能默认它就是今天。
@@ -188,7 +190,7 @@ AI_ENABLED=true
 AI_PROVIDER=deepseek
 DEEPSEEK_API_KEY=replace-with-real-key
 DEEPSEEK_BASE_URL=https://api.deepseek.com
-DEEPSEEK_MODEL=deepseek-v4-flash
+DEEPSEEK_MODEL=deepseek-flash
 EXCEL_FILE=/home/ubuntu/recommend-demo/data/AI_Demo_Data_Pack_V2_Large.xlsx
 PROCUREMENT_DEBUG=false
 ```
